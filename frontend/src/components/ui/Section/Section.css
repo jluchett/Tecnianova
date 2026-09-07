@@ -1,0 +1,61 @@
+.section {
+  padding-block: var(--space-24);
+}
+
+@media (max-width: 768px) {
+  .section {
+    padding-block: var(--space-16);
+  }
+}
+
+/* ── Tones ── */
+.section--default {
+  background-color: var(--color-white);
+}
+
+.section--light {
+  background-color: var(--color-slate-50);
+}
+
+.section--dark {
+  background-color: var(--color-primary-900);
+}
+
+/* ── Header ── */
+.section__header {
+  max-width: 720px;
+  margin-bottom: var(--space-12);
+}
+
+.section__header--center {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.section__header--left {
+  text-align: left;
+}
+
+.section__title {
+  margin-top: var(--space-4);
+  font-size: var(--text-h2);
+}
+
+.section__description {
+  margin-top: var(--space-4);
+  font-size: var(--text-body-lg);
+  color: var(--color-slate-600);
+}
+
+/* Ajustes de contraste en secciones oscuras */
+.section--dark .section__title {
+  color: var(--color-white);
+}
+
+.section--dark .section__description {
+  color: var(--color-slate-300);
+}
+
+.section--dark .eyebrow {
+  color: var(--color-accent-400);
+}

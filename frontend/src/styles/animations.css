@@ -1,0 +1,42 @@
+/* ── TECNIANOVA · Animations ───────────────────────────
+   El movimiento debe comunicar, no distraer. */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Utilidades de entrada (se aplican a secciones al hacer scroll) */
+.animate-fade-up {
+  animation: fade-up var(--transition-emphasis) ease both;
+}
+
+.animate-fade-in {
+  animation: fade-in var(--transition-slow) ease both;
+}

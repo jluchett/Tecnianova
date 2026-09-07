@@ -1,0 +1,13 @@
+{
+  "name": "tecnianova-og-image",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Generador de la imagen Open Graph (SVG → PNG 1200x630)",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}

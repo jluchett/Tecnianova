@@ -1,0 +1,5 @@
+# TECNIANOVA
+User-agent: *
+Allow: /
+
+Sitemap: https://tecnianova.site/sitemap.xml

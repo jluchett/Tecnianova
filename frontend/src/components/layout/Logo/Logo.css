@@ -1,0 +1,21 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.logo__mark {
+  flex-shrink: 0;
+}
+
+.logo__word {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-primary-900);
+  white-space: nowrap;
+}
+
+.logo--light .logo__word {
+  color: var(--color-white);
+}
