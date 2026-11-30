@@ -13,7 +13,7 @@ const env = {
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
   adminEmail: process.env.EMAIL_TO || 'contacto@tecnianova.site',
-  emailFrom: process.env.EMAIL_FROM || 'TECNIANOVA <no-reply@tecnianova.site>',
+  emailFrom: process.env.EMAIL_FROM || 'TECNIANOVA <contacto@tecnianova.site>',
   siteUrl: process.env.SITE_URL || 'https://tecnianova.site',
   whatsappLink: process.env.WHATSAPP_LINK || 'https://wa.me/573194638932',
 };

@@ -4,14 +4,14 @@ import { LEAD_STATUSES } from './contact.status.js';
 import * as contactRepository from './contact.repository.js';
 import { notifyContactCreated } from '../notifications/notification.service.js';
 
-export function createContact(payload) {
+export async function createContact(payload) {
   const result = validateContactInput(payload);
 
   if (!result.valid) {
     throw new AppError(422, 'VALIDATION_ERROR', result.errors.join(' '));
   }
 
-  const contact = contactRepository.createContact(result.value);
+  const contact = await contactRepository.createContact(result.value);
 
   // Disparar notificaciones sin bloquear la respuesta (fire-and-forget).
   notifyContactCreated(contact).catch((err) => {
@@ -21,11 +21,11 @@ export function createContact(payload) {
   return contact;
 }
 
-export function listContacts() {
+export async function listContacts() {
   return contactRepository.listContacts();
 }
 
-export function updateContactStatus(id, status) {
+export async function updateContactStatus(id, status) {
   if (!LEAD_STATUSES.includes(status)) {
     throw new AppError(
       422,
@@ -34,7 +34,7 @@ export function updateContactStatus(id, status) {
     );
   }
 
-  const contact = contactRepository.updateContactStatus(id, status);
+  const contact = await contactRepository.updateContactStatus(id, status);
 
   if (!contact) {
     throw new AppError(404, 'NOT_FOUND', 'Contacto no encontrado.');
