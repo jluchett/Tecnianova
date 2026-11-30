@@ -16,6 +16,7 @@ const env = {
   emailFrom: process.env.EMAIL_FROM || 'TECNIANOVA <contacto@tecnianova.site>',
   siteUrl: process.env.SITE_URL || 'https://tecnianova.site',
   whatsappLink: process.env.WHATSAPP_LINK || 'https://wa.me/573194638932',
+  adminApiKey: process.env.ADMIN_API_KEY || '',
 };
 
 export default env;
