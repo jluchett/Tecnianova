@@ -21,7 +21,7 @@ function upsertCanonical(href) {
   el.setAttribute('href', href);
 }
 
-export default function Seo({ title, description, path = '/', type = 'website' }) {
+export default function Seo({ title, description, path = '/', type = 'website', noIndex = false }) {
   useEffect(() => {
     const fullTitle = title ? `${title} — ${siteConfig.name}` : siteConfig.name;
     const url = `${siteConfig.url}${path === '/' ? '' : path}`;
@@ -29,6 +29,7 @@ export default function Seo({ title, description, path = '/', type = 'website' }
 
     document.title = fullTitle;
     upsertMeta('name', 'description', desc);
+    upsertMeta('name', 'robots', noIndex ? 'noindex, nofollow' : 'index, follow');
     upsertCanonical(url);
 
     upsertMeta('property', 'og:title', fullTitle);
@@ -46,7 +47,7 @@ export default function Seo({ title, description, path = '/', type = 'website' }
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', fullTitle);
     upsertMeta('name', 'twitter:description', desc);
-  }, [title, description, path, type]);
+  }, [title, description, path, type, noIndex]);
 
   return null;
 }

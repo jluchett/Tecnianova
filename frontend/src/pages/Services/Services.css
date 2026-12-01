@@ -53,6 +53,20 @@
   color: var(--color-slate-500);
 }
 
+.service-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.partner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
 .service-detail__side {
   padding-left: var(--space-8);
   border-left: 1px solid var(--color-slate-200);

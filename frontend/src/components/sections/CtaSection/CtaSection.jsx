@@ -1,6 +1,7 @@
 import Container from '../../ui/Container/Container.jsx';
 import Button from '../../ui/Button/Button.jsx';
 import Icon from '../../ui/Icon/Icon.jsx';
+import { trackCta } from '../../../services/api/analytics.js';
 import './CtaSection.css';
 
 export default function CtaSection() {
@@ -13,12 +14,23 @@ export default function CtaSection() {
           mejoras reales.
         </p>
         <div className="cta__actions">
-          <Button to="/contact" variant="light" size="lg">
+          <Button
+            to="/booking"
+            variant="light"
+            size="lg"
+            onClick={() => trackCta('cta_section_booking')}
+          >
             Agenda una consulta
             <Icon name="arrow-right" size={18} />
           </Button>
-          <Button to="/services" variant="secondary" size="lg" className="cta__secondary">
-            Explorar servicios
+          <Button
+            to="/contact"
+            variant="secondary"
+            size="lg"
+            className="cta__secondary"
+            onClick={() => trackCta('cta_section_contact')}
+          >
+            Escríbenos
           </Button>
         </div>
       </Container>

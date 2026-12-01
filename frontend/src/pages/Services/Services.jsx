@@ -5,8 +5,11 @@ import Button from '../../components/ui/Button/Button.jsx';
 import Icon from '../../components/ui/Icon/Icon.jsx';
 import CtaSection from '../../components/sections/CtaSection/CtaSection.jsx';
 import { services, technologyPartner } from '../../data/services.js';
+import { trackCta } from '../../services/api/analytics.js';
 import Seo from '../../components/Seo/Seo.jsx';
 import './Services.css';
+
+const DIRECT_BOOKING_SLUGS = new Set(['consultoria', 'mentoria']);
 
 export default function Services() {
   return (
@@ -24,40 +27,66 @@ export default function Services() {
 
       <Section tone="default" align="left">
         <div className="services-page__list">
-          {services.map((service) => (
-            <article key={service.id} className="service-detail">
-              <div className="service-detail__main">
-                <div className="service-detail__icon">
-                  <Icon name={service.icon} size={26} />
-                </div>
-                <div>
-                  <div className="service-detail__heading">
-                    <h2 className="service-detail__title">{service.title}</h2>
-                    <Badge tone="neutral">{service.badge}</Badge>
+          {services.map((service) => {
+            const isBookable = DIRECT_BOOKING_SLUGS.has(service.id);
+            const bookingHref = isBookable
+              ? `/booking?service=${service.id}`
+              : '/booking?service=discovery-call';
+
+            return (
+              <article key={service.id} className="service-detail">
+                <div className="service-detail__main">
+                  <div className="service-detail__icon">
+                    <Icon name={service.icon} size={26} />
                   </div>
-                  <p className="service-detail__description">{service.description}</p>
-                  <p className="service-detail__audience">
-                    <strong>Para quién:</strong> {service.audience}
+                  <div>
+                    <div className="service-detail__heading">
+                      <h2 className="service-detail__title">{service.title}</h2>
+                      <Badge tone="neutral">{service.badge}</Badge>
+                    </div>
+                    <p className="service-detail__description">{service.description}</p>
+                    <p className="service-detail__audience">
+                      <strong>Para quién:</strong> {service.audience}
+                    </p>
+                    <div className="service-detail__actions">
+                      <Button
+                        to={bookingHref}
+                        variant="primary"
+                        size="sm"
+                        onClick={() => trackCta(`service_book_${service.id}`, '/services')}
+                      >
+                        <Icon name="calendar" size={16} />
+                        {isBookable ? 'Agendar sesión' : 'Agendar Discovery Call'}
+                      </Button>
+                      <Button
+                        to={`/contact?service=${service.id}&source=services-page`}
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => trackCta(`service_contact_${service.id}`, '/services')}
+                      >
+                        Solicitar información
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="service-detail__side">
+                  <h3 className="service-detail__subtitle">Qué incluye</h3>
+                  <ul className="service-detail__list" role="list">
+                    {service.includes.map((item) => (
+                      <li key={item}>
+                        <Icon name="check" size={16} />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="service-detail__deliverable">
+                    <strong>Entregable:</strong> {service.deliverable}
                   </p>
                 </div>
-              </div>
-
-              <div className="service-detail__side">
-                <h3 className="service-detail__subtitle">Qué incluye</h3>
-                <ul className="service-detail__list" role="list">
-                  {service.includes.map((item) => (
-                    <li key={item}>
-                      <Icon name="check" size={16} />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <p className="service-detail__deliverable">
-                  <strong>Entregable:</strong> {service.deliverable}
-                </p>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       </Section>
 
@@ -76,9 +105,25 @@ export default function Services() {
               </li>
             ))}
           </ul>
-          <Button to="/contact" variant="primary" size="lg">
-            Solicita información
-          </Button>
+          <div className="partner__actions">
+            <Button
+              to="/booking?service=discovery-call"
+              variant="primary"
+              size="lg"
+              onClick={() => trackCta('partner_book_discovery', '/services')}
+            >
+              <Icon name="calendar" size={18} />
+              Agendar Discovery Call
+            </Button>
+            <Button
+              to="/contact?service=partner&source=services-partner"
+              variant="secondary"
+              size="lg"
+              onClick={() => trackCta('partner_contact', '/services')}
+            >
+              Solicitar información
+            </Button>
+          </div>
         </div>
       </Section>
 

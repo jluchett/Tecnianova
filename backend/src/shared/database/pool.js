@@ -31,7 +31,7 @@ export function getPool() {
 export async function initDatabase() {
   const db = getPool();
   if (!db) {
-    console.warn('[database] DATABASE_URL no configurado — usando repositorio en memoria.');
+    console.warn('[database] DATABASE_URL no configurado — usando repositorios en memoria.');
     return;
   }
 
@@ -41,8 +41,11 @@ export async function initDatabase() {
       name VARCHAR(150) NOT NULL,
       email VARCHAR(255) NOT NULL,
       company VARCHAR(150) NOT NULL DEFAULT '',
+      role VARCHAR(120) NOT NULL DEFAULT '',
       country VARCHAR(100) NOT NULL DEFAULT '',
       need VARCHAR(150) NOT NULL DEFAULT '',
+      budget VARCHAR(80) NOT NULL DEFAULT '',
+      source VARCHAR(120) NOT NULL DEFAULT '',
       message TEXT NOT NULL,
       status VARCHAR(32) NOT NULL DEFAULT 'NEW',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -50,7 +53,55 @@ export async function initDatabase() {
     );
   `);
 
-  console.log('[database] PostgreSQL conectado y tabla contacts verificada.');
+  await db.query(`
+    ALTER TABLE contacts ADD COLUMN IF NOT EXISTS role VARCHAR(120) NOT NULL DEFAULT '';
+    ALTER TABLE contacts ADD COLUMN IF NOT EXISTS budget VARCHAR(80) NOT NULL DEFAULT '';
+    ALTER TABLE contacts ADD COLUMN IF NOT EXISTS source VARCHAR(120) NOT NULL DEFAULT '';
+  `);
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS bookings (
+      id SERIAL PRIMARY KEY,
+      service_slug VARCHAR(64) NOT NULL,
+      service_name VARCHAR(150) NOT NULL,
+      booking_date DATE NOT NULL,
+      time_slot VARCHAR(10) NOT NULL,
+      duration_minutes INTEGER NOT NULL,
+      timezone VARCHAR(64) NOT NULL DEFAULT 'America/Bogota',
+      name VARCHAR(150) NOT NULL,
+      email VARCHAR(255) NOT NULL,
+      company VARCHAR(150) NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS bookings_unique_active_slot
+      ON bookings (booking_date, time_slot)
+      WHERE status IN ('PENDING', 'CONFIRMED');
+  `);
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id SERIAL PRIMARY KEY,
+      event_type VARCHAR(40) NOT NULL,
+      path VARCHAR(255) NOT NULL DEFAULT '/',
+      label VARCHAR(160) NOT NULL DEFAULT '',
+      referrer VARCHAR(255) NOT NULL DEFAULT '',
+      utm_source VARCHAR(100) NOT NULL DEFAULT '',
+      utm_medium VARCHAR(100) NOT NULL DEFAULT '',
+      utm_campaign VARCHAR(100) NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS analytics_events_created_at_idx
+      ON analytics_events (created_at DESC);
+    CREATE INDEX IF NOT EXISTS analytics_events_type_idx
+      ON analytics_events (event_type);
+  `);
+
+  console.log('[database] PostgreSQL conectado y tablas (contacts, bookings, analytics_events) verificadas.');
 }
 
 export async function checkDatabaseHealth() {

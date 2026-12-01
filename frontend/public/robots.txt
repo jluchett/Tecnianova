@@ -1,5 +1,6 @@
 # TECNIANOVA
 User-agent: *
 Allow: /
+Disallow: /admin
 
 Sitemap: https://tecnianova.site/sitemap.xml

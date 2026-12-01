@@ -4,6 +4,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Container from '../../ui/Container/Container.jsx';
 import Button from '../../ui/Button/Button.jsx';
 import Logo from '../Logo/Logo.jsx';
+import { trackCta } from '../../../services/api/analytics.js';
 import './Navbar.css';
 
 const NAV_ITEMS = [
@@ -11,6 +12,7 @@ const NAV_ITEMS = [
   { label: 'Servicios', to: '/services' },
   { label: 'Metodología', section: 'metodologia' },
   { label: 'Sobre Tecnianova', to: '/about' },
+  { label: 'Contacto', to: '/contact' },
 ];
 
 export default function Navbar() {
@@ -78,8 +80,13 @@ export default function Navbar() {
         </nav>
 
         <div className="navbar__actions">
-          <Button to="/contact" size="md" className="navbar__cta">
-            Contacto
+          <Button
+            to="/booking"
+            size="md"
+            className="navbar__cta"
+            onClick={() => trackCta('navbar_booking', location.pathname)}
+          >
+            Agendar
           </Button>
           <button
             type="button"
@@ -138,8 +145,13 @@ export default function Navbar() {
                 </li>
               ))}
               <li>
-                <Button to="/contact" size="md" className="navbar__mobile-cta">
-                  Contacto
+                <Button
+                  to="/booking"
+                  size="md"
+                  className="navbar__mobile-cta"
+                  onClick={() => trackCta('navbar_mobile_booking', location.pathname)}
+                >
+                  Agendar sesión
                 </Button>
               </li>
             </ul>

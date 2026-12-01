@@ -1,6 +1,11 @@
 import { sendEmail } from './email.provider.js';
 import env from '../../config/env.js';
-import { buildClientConfirmation, buildAdminAlert } from './email.templates.js';
+import {
+  buildClientConfirmation,
+  buildAdminAlert,
+  buildBookingClientConfirmation,
+  buildBookingAdminAlert,
+} from './email.templates.js';
 
 /*
  * Notification Service — centraliza todos los emails/notificaciones.
@@ -25,6 +30,26 @@ export async function notifyContactCreated(contact) {
   await sendEmail({
     to: env.adminEmail,
     subject: `Nuevo lead: ${contact.name}`,
+    text: adminEmail.text,
+  });
+}
+
+export async function notifyBookingCreated(booking) {
+  const clientEmail = buildBookingClientConfirmation({ booking });
+
+  await sendEmail({
+    to: booking.email,
+    subject: `Reserva recibida: ${booking.serviceName} (${booking.date} ${booking.timeSlot}) — TECNIANOVA`,
+    text: clientEmail.text,
+    html: clientEmail.html,
+    replyTo: env.adminEmail,
+  });
+
+  const adminEmail = buildBookingAdminAlert({ booking });
+
+  await sendEmail({
+    to: env.adminEmail,
+    subject: `Nueva reserva: ${booking.serviceName} · ${booking.date} ${booking.timeSlot} (${booking.name})`,
     text: adminEmail.text,
   });
 }

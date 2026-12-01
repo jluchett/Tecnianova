@@ -25,12 +25,15 @@ export function validateContactInput(input) {
   return {
     valid: true,
     value: {
-      name,
-      email,
-      company: String(payload.company || '').trim(),
-      country: String(payload.country || '').trim(),
-      need: String(payload.need || '').trim(),
-      message,
+      name: name.slice(0, 150),
+      email: email.slice(0, 255),
+      company: String(payload.company || '').trim().slice(0, 150),
+      role: String(payload.role || '').trim().slice(0, 120),
+      country: String(payload.country || '').trim().slice(0, 100),
+      need: String(payload.need || '').trim().slice(0, 150),
+      budget: String(payload.budget || '').trim().slice(0, 80),
+      source: String(payload.source || '').trim().slice(0, 120),
+      message: message.slice(0, 4000),
     },
   };
 }

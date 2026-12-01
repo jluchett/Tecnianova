@@ -1,13 +1,13 @@
 import { DEFAULT_LEAD_STATUS } from './contact.status.js';
 import { getPool } from '../../shared/database/pool.js';
 
-/*
- * Repositorio de contactos:
- * - Si DATABASE_URL está configurado, persiste en PostgreSQL mediante `pg`.
- * - Si no está configurado (desarrollo local sin BD), usa un Map en memoria.
- */
 const memoryContacts = new Map();
 let sequence = 0;
+
+const SELECT_COLUMNS = `
+  id, name, email, company, role, country, need, budget, source,
+  message, status, created_at, updated_at
+`;
 
 function mapRow(row) {
   if (!row) return null;
@@ -16,8 +16,11 @@ function mapRow(row) {
     name: row.name,
     email: row.email,
     company: row.company,
+    role: row.role || '',
     country: row.country,
     need: row.need,
+    budget: row.budget || '',
+    source: row.source || '',
     message: row.message,
     status: row.status,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
@@ -42,15 +45,18 @@ export async function createContact(contact) {
   }
 
   const { rows } = await db.query(
-    `INSERT INTO contacts (name, email, company, country, need, message, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id, name, email, company, country, need, message, status, created_at, updated_at`,
+    `INSERT INTO contacts (name, email, company, role, country, need, budget, source, message, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING ${SELECT_COLUMNS}`,
     [
       contact.name,
       contact.email,
       contact.company || '',
+      contact.role || '',
       contact.country || '',
       contact.need || '',
+      contact.budget || '',
+      contact.source || '',
       contact.message,
       DEFAULT_LEAD_STATUS,
     ]
@@ -62,11 +68,11 @@ export async function createContact(contact) {
 export async function listContacts() {
   const db = getPool();
   if (!db) {
-    return Array.from(memoryContacts.values());
+    return Array.from(memoryContacts.values()).reverse();
   }
 
   const { rows } = await db.query(
-    `SELECT id, name, email, company, country, need, message, status, created_at, updated_at
+    `SELECT ${SELECT_COLUMNS}
      FROM contacts
      ORDER BY created_at DESC`
   );
@@ -83,7 +89,7 @@ export async function getContactById(id) {
   if (!/^\d+$/.test(String(id))) return null;
 
   const { rows } = await db.query(
-    `SELECT id, name, email, company, country, need, message, status, created_at, updated_at
+    `SELECT ${SELECT_COLUMNS}
      FROM contacts
      WHERE id = $1`,
     [Number(id)]
@@ -109,7 +115,7 @@ export async function updateContactStatus(id, status) {
     `UPDATE contacts
      SET status = $2, updated_at = NOW()
      WHERE id = $1
-     RETURNING id, name, email, company, country, need, message, status, created_at, updated_at`,
+     RETURNING ${SELECT_COLUMNS}`,
     [Number(id), status]
   );
 
