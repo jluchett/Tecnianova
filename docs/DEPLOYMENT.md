@@ -86,7 +86,18 @@ EMAIL_TO=contacto@tecnianova.site
 EMAIL_FROM=TECNIANOVA <contacto@tecnianova.site>
 SITE_URL=https://tecnianova.site
 WHATSAPP_LINK=https://wa.me/573194638932
+
+# Pasarela de pagos Wompi (Sandbox: pub_test_/test_* · Producción: pub_prod_/prod_*)
+PAYMENT_PROVIDER=wompi
+PAYMENT_PUBLIC_KEY=<PUB_KEY_WOMPI>
+PAYMENT_PRIVATE_KEY=<PRV_KEY_WOMPI>
+PAYMENT_INTEGRITY_SECRET=<INTEGRITY_SECRET_WOMPI>
+PAYMENT_EVENTS_SECRET=<EVENTS_SECRET_WOMPI>
+PAYMENT_ORDER_TTL_MINUTES=30
 ```
+
+> **URL del Webhook a configurar en el panel de Wompi:**  
+> `https://api.tecnianova.site/api/v1/payments/webhooks/wompi`
 
 ### Rutas públicas vs protegidas
 
@@ -94,10 +105,13 @@ WHATSAPP_LINK=https://wa.me/573194638932
   - `GET /api/v1/health` (estado del API y conexión a PostgreSQL)
   - `POST /api/v1/contacts` (rate limit: 5/15 min por IP vía `CF-Connecting-IP`)
   - `GET /api/v1/bookings/services`, `GET /api/v1/bookings/slots?date=YYYY-MM-DD`, `POST /api/v1/bookings` (rate limit: 5/15 min)
+  - `GET /api/v1/payments/config`, `GET /api/v1/payments/orders/:reference`, `POST /api/v1/payments/orders/:reference/retry`
+  - `POST /api/v1/payments/webhooks/wompi` (validado con firma criptográfica SHA-256 de Wompi)
   - `POST /api/v1/analytics/event` (registro sin cookies de visitas y CTAs)
 - **Protegidas con `x-api-key` / `Authorization: Bearer` (`ADMIN_API_KEY`)**:
   - `GET /api/v1/contacts`, `PATCH /api/v1/contacts/:id/status`
   - `GET /api/v1/bookings`, `PATCH /api/v1/bookings/:id/status`
+  - `GET /api/v1/payments/orders`, `PATCH /api/v1/payments/orders/:id/status`
   - `GET /api/v1/analytics/summary?days=30`
 - **Panel web `/admin`**: marcado `noindex, nofollow` y bloqueado en `robots.txt`; solicita `ADMIN_API_KEY` al abrir sesión (`sessionStorage`).
 
@@ -111,7 +125,7 @@ ssh -i "%USERPROFILE%\.gemini\antigravity\scratch\moto-e7-server\moto_key" -p 80
 
 ## 4. Base de datos PostgreSQL y Backups automáticos
 
-Las tablas (`contacts`, `bookings` con índice único anti doble-reserva, y `analytics_events`) se crean y actualizan automáticamente al iniciar `tecnianova-api` ([pool.js](../backend/src/shared/database/pool.js)).
+Las tablas (`contacts`, `bookings` con índice único anti doble-reserva, `orders`, `payments` y `analytics_events`) se crean y actualizan automáticamente al iniciar `tecnianova-api` ([pool.js](../backend/src/shared/database/pool.js)).
 
 ### Backups diarios (retención de 7 días)
 

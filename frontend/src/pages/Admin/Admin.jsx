@@ -11,15 +11,19 @@ import {
   fetchAdminAnalytics,
   fetchAdminBookings,
   fetchAdminContacts,
+  fetchAdminOrders,
   updateAdminBookingStatus,
   updateAdminContactStatus,
+  updateAdminOrderStatus,
 } from '../../services/api/admin.js';
+import { formatCop } from '../../services/api/payment.js';
 import './Admin.css';
 
 const STORAGE_KEY = 'tecnianova_admin_key';
 
 const LEAD_STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'WON', 'LOST'];
 const BOOKING_STATUSES = ['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
+const ORDER_STATUSES = ['PENDING', 'APPROVED', 'DECLINED', 'ERROR', 'REFUNDED', 'EXPIRED'];
 
 function formatDateTime(iso) {
   if (!iso) return '—';
@@ -33,20 +37,32 @@ function formatDateTime(iso) {
   }
 }
 
+function getOrderBadgeTone(status) {
+  if (status === 'APPROVED') return 'success';
+  if (status === 'PENDING') return 'secondary';
+  return 'neutral';
+}
+
 export default function Admin() {
   const [apiKey, setApiKey] = useState(() => sessionStorage.getItem(STORAGE_KEY) || '');
   const [keyInput, setKeyInput] = useState('');
   const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const [tab, setTab] = useState('overview'); // overview | leads | bookings
+  const [tab, setTab] = useState('overview'); // overview | leads | bookings | orders
   const [days, setDays] = useState(30);
   const [leadFilter, setLeadFilter] = useState('ALL');
   const [bookingFilter, setBookingFilter] = useState('ALL');
+  const [orderFilter, setOrderFilter] = useState('ALL');
 
   const [analytics, setAnalytics] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [ordersData, setOrdersData] = useState({
+    gateway: null,
+    summary: { totalOrders: 0, approvedCount: 0, pendingCount: 0, totalRevenueCop: 0 },
+    orders: [],
+  });
   const [statusFeedback, setStatusFeedback] = useState('');
 
   const loadAll = useCallback(async (keyToUse, rangeDays) => {
@@ -55,14 +71,22 @@ export default function Admin() {
     setAuthError('');
 
     try {
-      const [summaryData, contactsData, bookingsData] = await Promise.all([
+      const [summaryData, contactsData, bookingsData, ordersResponse] = await Promise.all([
         fetchAdminAnalytics(keyToUse, rangeDays),
         fetchAdminContacts(keyToUse),
         fetchAdminBookings(keyToUse),
+        fetchAdminOrders(keyToUse),
       ]);
       setAnalytics(summaryData);
       setContacts(contactsData || []);
       setBookings(bookingsData || []);
+      setOrdersData(
+        ordersResponse || {
+          gateway: null,
+          summary: { totalOrders: 0, approvedCount: 0, pendingCount: 0, totalRevenueCop: 0 },
+          orders: [],
+        }
+      );
       sessionStorage.setItem(STORAGE_KEY, keyToUse);
       setApiKey(keyToUse);
     } catch (err) {
@@ -101,6 +125,11 @@ export default function Admin() {
     setAnalytics(null);
     setContacts([]);
     setBookings([]);
+    setOrdersData({
+      gateway: null,
+      summary: { totalOrders: 0, approvedCount: 0, pendingCount: 0, totalRevenueCop: 0 },
+      orders: [],
+    });
   };
 
   const handleContactStatus = async (id, nextStatus) => {
@@ -125,10 +154,43 @@ export default function Admin() {
     }
   };
 
+  const handleOrderStatus = async (id, nextStatus) => {
+    setStatusFeedback('');
+    try {
+      const updated = await updateAdminOrderStatus(apiKey, id, nextStatus);
+      setOrdersData((prev) => {
+        const nextOrders = prev.orders.map((o) => (o.id === id ? updated : o));
+        const approved = nextOrders.filter((o) => o.status === 'APPROVED');
+        const pending = nextOrders.filter((o) => o.status === 'PENDING');
+        return {
+          ...prev,
+          orders: nextOrders,
+          summary: {
+            ...prev.summary,
+            totalOrders: nextOrders.length,
+            approvedCount: approved.length,
+            pendingCount: pending.length,
+            totalRevenueCop: approved.reduce((sum, o) => sum + Number(o.amountCop || 0), 0),
+          },
+        };
+      });
+      // Refrescar reservas para reflejar el cambio sincronizado
+      fetchAdminBookings(apiKey)
+        .then((freshBookings) => setBookings(freshBookings || []))
+        .catch(() => {});
+      setStatusFeedback(`Orden #${id} (${updated.reference}) actualizada a ${nextStatus}.`);
+    } catch (err) {
+      setStatusFeedback(err?.message || 'No se pudo actualizar el estado de la orden.');
+    }
+  };
+
+  const orders = ordersData.orders || [];
   const filteredContacts =
     leadFilter === 'ALL' ? contacts : contacts.filter((c) => c.status === leadFilter);
   const filteredBookings =
     bookingFilter === 'ALL' ? bookings : bookings.filter((b) => b.status === bookingFilter);
+  const filteredOrders =
+    orderFilter === 'ALL' ? orders : orders.filter((o) => o.status === orderFilter);
 
   return (
     <>
@@ -140,8 +202,8 @@ export default function Admin() {
       />
       <PageHeader
         eyebrow="Panel interno"
-        title="CRM, Agenda y Analytics"
-        description="Gestión de leads, reservas y métricas de conversión de Tecnianova."
+        title="CRM, Agenda, Pagos y Analytics"
+        description="Gestión de leads, reservas, órdenes de pago y métricas comerciales de Tecnianova."
       />
 
       <Section tone="light">
@@ -151,7 +213,7 @@ export default function Admin() {
               <Icon name="lock" size={26} />
             </div>
             <h2>Acceso administrativo</h2>
-            <p>Ingresa tu `ADMIN_API_KEY` para consultar leads, reservas y analytics.</p>
+            <p>Ingresa tu `ADMIN_API_KEY` para consultar leads, reservas, órdenes y analytics.</p>
             <Field label="ADMIN_API_KEY" htmlFor="admin-key-input" required>
               <Input
                 id="admin-key-input"
@@ -201,6 +263,15 @@ export default function Admin() {
                   onClick={() => setTab('bookings')}
                 >
                   Reservas ({bookings.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'orders'}
+                  className={`admin-tab${tab === 'orders' ? ' admin-tab--active' : ''}`}
+                  onClick={() => setTab('orders')}
+                >
+                  Órdenes y Pagos ({orders.length})
                 </button>
               </div>
 
@@ -255,6 +326,18 @@ export default function Admin() {
                   <div className="admin-kpi">
                     <span>Reservas ({analytics.days}d)</span>
                     <strong>{analytics.totals.bookings}</strong>
+                  </div>
+                  <div className="admin-kpi">
+                    <span>Pagos aprobados ({analytics.days}d)</span>
+                    <strong>{analytics.totals.paidOrders ?? 0}</strong>
+                  </div>
+                  <div className="admin-kpi admin-kpi--highlight">
+                    <span>Ingresos ({analytics.days}d)</span>
+                    <strong>
+                      {analytics.totals.revenueCop > 0
+                        ? formatCop(analytics.totals.revenueCop)
+                        : '$0 COP'}
+                    </strong>
                   </div>
                   <div className="admin-kpi">
                     <span>Conversión</span>
@@ -425,6 +508,13 @@ export default function Admin() {
                             </p>
                           </div>
                           <div className="admin-item__controls">
+                            {booking.paymentRequired ? (
+                              <Badge tone={getOrderBadgeTone(booking.paymentStatus)}>
+                                {formatCop(booking.priceCop)} · {booking.paymentStatus}
+                              </Badge>
+                            ) : (
+                              <Badge tone="neutral">Gratuita</Badge>
+                            )}
                             <a
                               href={booking.calendarUrl}
                               target="_blank"
@@ -449,13 +539,154 @@ export default function Admin() {
                         </div>
 
                         <div className="admin-meta">
-                          <span>Duración: {booking.durationMinutes} min</span>
+                          <span>
+                            Sesiones: {booking.sessionsCount || 1} × {booking.durationMinutes} min
+                          </span>
                           <span>Zona: {booking.timezone}</span>
                           {booking.company && <span>Empresa: {booking.company}</span>}
                           <span>Creada: {formatDateTime(booking.createdAt)}</span>
                         </div>
 
                         {booking.notes && <p className="admin-message">{booking.notes}</p>}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'orders' && (
+              <div className="admin-section">
+                <div className="admin-orders-header">
+                  <div className="admin-kpis admin-kpis--compact">
+                    <div className="admin-kpi">
+                      <span>Total órdenes</span>
+                      <strong>{ordersData.summary?.totalOrders ?? orders.length}</strong>
+                    </div>
+                    <div className="admin-kpi">
+                      <span>Aprobadas</span>
+                      <strong>{ordersData.summary?.approvedCount ?? 0}</strong>
+                    </div>
+                    <div className="admin-kpi">
+                      <span>Pendientes</span>
+                      <strong>{ordersData.summary?.pendingCount ?? 0}</strong>
+                    </div>
+                    <div className="admin-kpi admin-kpi--highlight">
+                      <span>Ingresos aprobados</span>
+                      <strong>
+                        {ordersData.summary?.totalRevenueCop > 0
+                          ? formatCop(ordersData.summary.totalRevenueCop)
+                          : '$0 COP'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {ordersData.gateway && (
+                    <div className="admin-gateway-status">
+                      <Icon name="shield" size={16} />
+                      <span>
+                        Pasarela activa: <strong>{ordersData.gateway.provider.toUpperCase()}</strong>{' '}
+                        ({ordersData.gateway.mode}) · Moneda: {ordersData.gateway.currency}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="admin-filters">
+                  {['ALL', ...ORDER_STATUSES].map((st) => {
+                    const count =
+                      st === 'ALL'
+                        ? orders.length
+                        : orders.filter((o) => o.status === st).length;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        className={`admin-chip${orderFilter === st ? ' admin-chip--active' : ''}`}
+                        onClick={() => setOrderFilter(st)}
+                      >
+                        {st === 'ALL' ? 'Todas' : st} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filteredOrders.length === 0 ? (
+                  <p className="admin-empty">No hay órdenes de pago en este estado.</p>
+                ) : (
+                  <div className="admin-list">
+                    {filteredOrders.map((order) => (
+                      <article key={order.id} className="admin-item">
+                        <div className="admin-item__head">
+                          <div>
+                            <h4>
+                              #{order.id} · <code>{order.reference}</code> —{' '}
+                              {formatCop(order.amountCop)}
+                            </h4>
+                            <p className="admin-sub">
+                              {order.serviceName} · {order.customerName} (
+                              <a href={`mailto:${order.customerEmail}`} className="admin-link">
+                                {order.customerEmail}
+                              </a>
+                              )
+                            </p>
+                          </div>
+
+                          <div className="admin-item__controls">
+                            <Badge tone={getOrderBadgeTone(order.status)}>{order.status}</Badge>
+                            <select
+                              aria-label={`Estado de orden ${order.reference}`}
+                              className="admin-select"
+                              value={order.status}
+                              onChange={(e) => handleOrderStatus(order.id, e.target.value)}
+                            >
+                              {ORDER_STATUSES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="admin-meta">
+                          <span>Proveedor: {order.provider}</span>
+                          <span>
+                            Modalidad: {order.sessionsCount}{' '}
+                            {order.sessionsCount > 1 ? 'sesiones' : 'sesión'}
+                          </span>
+                          {order.booking && (
+                            <span>
+                              Reserva #{order.booking.id}: {order.booking.date}{' '}
+                              {order.booking.timeSlot} ({order.booking.status})
+                            </span>
+                          )}
+                          <span>Creada: {formatDateTime(order.createdAt)}</span>
+                          {order.paidAt && <span>Pagada: {formatDateTime(order.paidAt)}</span>}
+                        </div>
+
+                        {order.latestPayment && (
+                          <div className="admin-payment-detail">
+                            <span>
+                              <strong>Última transacción:</strong>{' '}
+                              <code>{order.latestPayment.providerTxId || '—'}</code>
+                            </span>
+                            <span>
+                              <strong>Método:</strong> {order.latestPayment.paymentMethodLabel}
+                            </span>
+                            <span>
+                              <strong>Firma webhook:</strong>{' '}
+                              {order.latestPayment.signatureVerified
+                                ? '✓ SHA-256 verificada'
+                                : 'No verificada'}
+                            </span>
+                            {order.latestPayment.statusMessage && (
+                              <span>
+                                <strong>Mensaje:</strong> {order.latestPayment.statusMessage}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </article>
                     ))}
                   </div>

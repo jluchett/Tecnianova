@@ -1,6 +1,7 @@
 import { AppError } from '../../shared/errors/AppError.js';
 import {
   BOOKABLE_SERVICES,
+  BOOKING_CURRENCY,
   BOOKING_SLOTS,
   BOOKING_STATUSES,
   BOOKING_TIMEZONE,
@@ -13,16 +14,25 @@ import {
 } from './booking.validation.js';
 import * as bookingRepository from './booking.repository.js';
 import { notifyBookingCreated } from '../notifications/notification.service.js';
+import {
+  createOrderForBooking,
+  expireStaleOrders,
+  getPublicPaymentConfig,
+} from '../payments/payment.service.js';
 
 export function getBookingCatalog() {
   return {
     timezone: BOOKING_TIMEZONE,
+    currency: BOOKING_CURRENCY,
     schedule: 'Lunes a viernes, 9:00 a 18:00 (hora Colombia, UTC-5)',
+    gateway: getPublicPaymentConfig(),
     services: BOOKABLE_SERVICES,
   };
 }
 
 export async function getAvailableSlots(dateStr) {
+  await expireStaleOrders();
+
   const dateCheck = validateBookingDate(dateStr);
   if (!dateCheck.valid) {
     throw new AppError(422, 'VALIDATION_ERROR', dateCheck.error);
@@ -51,7 +61,9 @@ export async function getAvailableSlots(dateStr) {
   };
 }
 
-export async function createBooking(payload) {
+export async function createBooking(payload, { returnOrigin = '' } = {}) {
+  await expireStaleOrders();
+
   const result = validateBookingInput(payload);
   if (!result.valid) {
     throw new AppError(422, 'VALIDATION_ERROR', result.errors.join(' '));
@@ -59,7 +71,29 @@ export async function createBooking(payload) {
 
   const booking = await bookingRepository.createBooking(result.value);
   const calendarUrl = buildGoogleCalendarUrl(booking);
-  const enriched = { ...booking, calendarUrl };
+
+  if (booking.paymentRequired) {
+    try {
+      const { order, checkout } = await createOrderForBooking(booking, { returnOrigin });
+      return {
+        ...booking,
+        calendarUrl,
+        order,
+        checkout,
+      };
+    } catch (err) {
+      // Liberar el horario inmediatamente si la pasarela no está disponible
+      await bookingRepository
+        .updateBookingPaymentOutcome(booking.id, {
+          paymentStatus: 'ERROR',
+          bookingStatus: 'CANCELLED',
+        })
+        .catch(() => {});
+      throw err;
+    }
+  }
+
+  const enriched = { ...booking, calendarUrl, order: null, checkout: null };
 
   notifyBookingCreated(enriched).catch((err) => {
     console.error('[notifications] error al notificar reserva:', err);
@@ -69,6 +103,7 @@ export async function createBooking(payload) {
 }
 
 export async function listBookings() {
+  await expireStaleOrders();
   const bookings = await bookingRepository.listBookings();
   return bookings.map((b) => ({ ...b, calendarUrl: buildGoogleCalendarUrl(b) }));
 }

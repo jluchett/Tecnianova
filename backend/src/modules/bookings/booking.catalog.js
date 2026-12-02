@@ -22,32 +22,101 @@ export const BOOKING_SLOTS = [
   '17:00',
 ];
 
+export const BOOKING_CURRENCY = 'COP';
+
 export const BOOKABLE_SERVICES = [
   {
     slug: 'discovery-call',
     name: 'Discovery Call',
+    category: 'discovery',
+    modality: 'single',
+    modalityLabel: 'Sesión gratuita',
+    sessionsCount: 1,
     durationMinutes: 30,
+    priceCop: 0,
+    originalPriceCop: null,
+    currency: BOOKING_CURRENCY,
+    paymentRequired: false,
     badge: 'Gratuita · 30 min',
     description:
       'Conversación inicial para entender tu contexto, resolver dudas clave y definir si y cómo podemos ayudarte.',
+    deliverable: 'Orientación inicial y recomendación de siguiente paso.',
   },
   {
     slug: 'consultoria',
-    name: 'Consultoría Tecnológica',
+    name: 'Consultoría Tecnológica — Sesión 1:1',
+    category: 'consultoria',
+    modality: 'single',
+    modalityLabel: 'Sesión individual',
+    sessionsCount: 1,
     durationMinutes: 60,
+    priceCop: 180000,
+    originalPriceCop: null,
+    currency: BOOKING_CURRENCY,
+    paymentRequired: true,
     badge: 'Sesión 1:1 · 60 min',
     description:
       'Sesión enfocada en analizar un reto técnico, arquitectura, automatización o estrategia de IA para tu proyecto.',
+    deliverable: 'Resumen de Consultoría con hallazgos, recomendaciones y próximos pasos.',
+  },
+  {
+    slug: 'consultoria-pack-3',
+    name: 'Consultoría Tecnológica — Pack 3 sesiones',
+    category: 'consultoria',
+    modality: 'package',
+    modalityLabel: 'Paquete · Ahorras $60.000',
+    sessionsCount: 3,
+    durationMinutes: 60,
+    priceCop: 480000,
+    originalPriceCop: 540000,
+    currency: BOOKING_CURRENCY,
+    paymentRequired: true,
+    badge: 'Pack 3 × 60 min',
+    description:
+      'Acompañamiento técnico en 3 sesiones: diagnóstico, arquitectura/plan de acción y revisión de avances. Agendas tu 1ª sesión al reservar.',
+    deliverable: 'Plan técnico evolutivo + seguimiento entre sesiones.',
   },
   {
     slug: 'mentoria',
-    name: 'Mentoría Tecnológica',
+    name: 'Mentoría Tecnológica — Sesión 1:1',
+    category: 'mentoria',
+    modality: 'single',
+    modalityLabel: 'Sesión individual',
+    sessionsCount: 1,
     durationMinutes: 60,
-    badge: 'Acompañamiento · 60 min',
+    priceCop: 120000,
+    originalPriceCop: null,
+    currency: BOOKING_CURRENCY,
+    paymentRequired: true,
+    badge: 'Sesión 1:1 · 60 min',
     description:
       'Sesión práctica 1 a 1 sobre desarrollo web, React, Node.js, APIs, bases de datos o implementación de IA.',
+    deliverable: 'Feedback práctico y recursos recomendados.',
+  },
+  {
+    slug: 'mentoria-programa-4',
+    name: 'Mentoría Tecnológica — Programa 4 sesiones',
+    category: 'mentoria',
+    modality: 'package',
+    modalityLabel: 'Programa · Ahorras $60.000',
+    sessionsCount: 4,
+    durationMinutes: 60,
+    priceCop: 420000,
+    originalPriceCop: 480000,
+    currency: BOOKING_CURRENCY,
+    paymentRequired: true,
+    badge: 'Programa 4 × 60 min',
+    description:
+      'Programa guiado de 4 sesiones con plan personalizado, revisión de código o arquitectura y metas semanales. Agendas tu 1ª sesión al reservar.',
+    deliverable: 'Plan de mentoría personalizado y seguimiento en 4 sesiones.',
   },
 ];
+
+export function formatCop(amount) {
+  const numeric = Number(amount || 0);
+  if (numeric <= 0) return 'Gratuita';
+  return `$${numeric.toLocaleString('es-CO')} COP`;
+}
 
 export function findBookableService(slug) {
   return BOOKABLE_SERVICES.find((s) => s.slug === slug) || null;

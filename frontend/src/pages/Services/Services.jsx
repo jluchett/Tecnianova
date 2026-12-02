@@ -6,6 +6,7 @@ import Icon from '../../components/ui/Icon/Icon.jsx';
 import CtaSection from '../../components/sections/CtaSection/CtaSection.jsx';
 import { services, technologyPartner } from '../../data/services.js';
 import { trackCta } from '../../services/api/analytics.js';
+import { formatCop } from '../../services/api/payment.js';
 import Seo from '../../components/Seo/Seo.jsx';
 import './Services.css';
 
@@ -48,16 +49,49 @@ export default function Services() {
                     <p className="service-detail__audience">
                       <strong>Para quién:</strong> {service.audience}
                     </p>
+                    {service.plans && (
+                      <div className="service-plans">
+                        {service.plans.map((plan) => (
+                          <div key={plan.slug} className="service-plan">
+                            <div className="service-plan__top">
+                              <span className="service-plan__label">{plan.label}</span>
+                              <div className="service-plan__prices">
+                                {plan.originalPriceCop && (
+                                  <span className="service-plan__old">
+                                    {formatCop(plan.originalPriceCop)}
+                                  </span>
+                                )}
+                                <strong className="service-plan__price">
+                                  {formatCop(plan.priceCop)}
+                                </strong>
+                              </div>
+                            </div>
+                            <p className="service-plan__note">{plan.note}</p>
+                            <Button
+                              to={`/booking?service=${plan.slug}`}
+                              variant="primary"
+                              size="sm"
+                              onClick={() => trackCta(`service_book_${plan.slug}`, '/services')}
+                            >
+                              <Icon name="credit-card" size={15} />
+                              Reservar y pagar
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <div className="service-detail__actions">
-                      <Button
-                        to={bookingHref}
-                        variant="primary"
-                        size="sm"
-                        onClick={() => trackCta(`service_book_${service.id}`, '/services')}
-                      >
-                        <Icon name="calendar" size={16} />
-                        {isBookable ? 'Agendar sesión' : 'Agendar Discovery Call'}
-                      </Button>
+                      {!service.plans && (
+                        <Button
+                          to={bookingHref}
+                          variant="primary"
+                          size="sm"
+                          onClick={() => trackCta(`service_book_${service.id}`, '/services')}
+                        >
+                          <Icon name="calendar" size={16} />
+                          {isBookable ? 'Agendar sesión' : 'Agendar Discovery Call gratuita'}
+                        </Button>
+                      )}
                       <Button
                         to={`/contact?service=${service.id}&source=services-page`}
                         variant="secondary"

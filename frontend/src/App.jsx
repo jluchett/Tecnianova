@@ -10,6 +10,7 @@ import Services from './pages/Services/Services.jsx';
 import About from './pages/About/About.jsx';
 import Contact from './pages/Contact/Contact.jsx';
 import Booking from './pages/Booking/Booking.jsx';
+import BookingResult from './pages/BookingResult/BookingResult.jsx';
 import Admin from './pages/Admin/Admin.jsx';
 import Privacy from './pages/Privacy/Privacy.jsx';
 import Terms from './pages/Terms/Terms.jsx';
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/booking" element={<Booking />} />
+          <Route path="/booking/result" element={<BookingResult />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />

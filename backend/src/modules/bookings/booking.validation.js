@@ -88,7 +88,13 @@ export function validateBookingInput(input) {
     value: {
       serviceSlug: service.slug,
       serviceName: service.name,
+      modality: service.modality,
+      sessionsCount: service.sessionsCount,
       durationMinutes: service.durationMinutes,
+      priceCop: service.priceCop,
+      currency: service.currency,
+      paymentRequired: Boolean(service.paymentRequired),
+      paymentStatus: service.paymentRequired ? 'PENDING' : 'NOT_REQUIRED',
       date: dateCheck.value,
       timeSlot,
       name: name.slice(0, 150),

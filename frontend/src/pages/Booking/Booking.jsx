@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/layout/PageHeader/PageHeader.jsx';
 import Section from '../../components/ui/Section/Section.jsx';
 import Badge from '../../components/ui/Badge/Badge.jsx';
@@ -15,6 +15,7 @@ import {
   fetchAvailableSlots,
   fetchBookingCatalog,
 } from '../../services/api/booking.js';
+import { formatCop } from '../../services/api/payment.js';
 import { trackCta, trackEvent } from '../../services/api/analytics.js';
 import './Booking.css';
 
@@ -22,26 +23,82 @@ const FALLBACK_SERVICES = [
   {
     slug: 'discovery-call',
     name: 'Discovery Call',
+    category: 'discovery',
+    modality: 'single',
+    modalityLabel: 'Sesión gratuita',
+    sessionsCount: 1,
     durationMinutes: 30,
+    priceCop: 0,
+    originalPriceCop: null,
+    currency: 'COP',
+    paymentRequired: false,
     badge: 'Gratuita · 30 min',
     description:
       'Conversación inicial para entender tu contexto, resolver dudas clave y definir si y cómo podemos ayudarte.',
   },
   {
     slug: 'consultoria',
-    name: 'Consultoría Tecnológica',
+    name: 'Consultoría Tecnológica — Sesión 1:1',
+    category: 'consultoria',
+    modality: 'single',
+    modalityLabel: 'Sesión individual',
+    sessionsCount: 1,
     durationMinutes: 60,
+    priceCop: 180000,
+    originalPriceCop: null,
+    currency: 'COP',
+    paymentRequired: true,
     badge: 'Sesión 1:1 · 60 min',
     description:
       'Sesión enfocada en analizar un reto técnico, arquitectura, automatización o estrategia de IA para tu proyecto.',
   },
   {
-    slug: 'mentoria',
-    name: 'Mentoría Tecnológica',
+    slug: 'consultoria-pack-3',
+    name: 'Consultoría Tecnológica — Pack 3 sesiones',
+    category: 'consultoria',
+    modality: 'package',
+    modalityLabel: 'Paquete · Ahorras $60.000',
+    sessionsCount: 3,
     durationMinutes: 60,
-    badge: 'Acompañamiento · 60 min',
+    priceCop: 480000,
+    originalPriceCop: 540000,
+    currency: 'COP',
+    paymentRequired: true,
+    badge: 'Pack 3 × 60 min',
+    description:
+      'Acompañamiento técnico en 3 sesiones: diagnóstico, arquitectura/plan de acción y revisión de avances. Agendas tu 1ª sesión al reservar.',
+  },
+  {
+    slug: 'mentoria',
+    name: 'Mentoría Tecnológica — Sesión 1:1',
+    category: 'mentoria',
+    modality: 'single',
+    modalityLabel: 'Sesión individual',
+    sessionsCount: 1,
+    durationMinutes: 60,
+    priceCop: 120000,
+    originalPriceCop: null,
+    currency: 'COP',
+    paymentRequired: true,
+    badge: 'Sesión 1:1 · 60 min',
     description:
       'Sesión práctica 1 a 1 sobre desarrollo web, React, Node.js, APIs, bases de datos o implementación de IA.',
+  },
+  {
+    slug: 'mentoria-programa-4',
+    name: 'Mentoría Tecnológica — Programa 4 sesiones',
+    category: 'mentoria',
+    modality: 'package',
+    modalityLabel: 'Programa · Ahorras $60.000',
+    sessionsCount: 4,
+    durationMinutes: 60,
+    priceCop: 420000,
+    originalPriceCop: 480000,
+    currency: 'COP',
+    paymentRequired: true,
+    badge: 'Programa 4 × 60 min',
+    description:
+      'Programa guiado de 4 sesiones con plan personalizado, revisión de código o arquitectura y metas semanales. Agendas tu 1ª sesión al reservar.',
   },
 ];
 
@@ -53,7 +110,6 @@ const MONTH_LABELS = [
 
 function getNextBusinessDays(count = 10) {
   const days = [];
-  // Reloj base en UTC-5 (hora Colombia)
   const bogotaNow = new Date(Date.now() - 5 * 60 * 60 * 1000);
   const cursor = new Date(
     Date.UTC(bogotaNow.getUTCFullYear(), bogotaNow.getUTCMonth(), bogotaNow.getUTCDate())
@@ -79,10 +135,12 @@ function getNextBusinessDays(count = 10) {
 }
 
 export default function Booking() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const quickDays = useMemo(() => getNextBusinessDays(10), []);
 
   const [services, setServices] = useState(FALLBACK_SERVICES);
+  const [gateway, setGateway] = useState(null);
   const [serviceSlug, setServiceSlug] = useState('discovery-call');
   const [selectedDate, setSelectedDate] = useState(quickDays[0]?.value || '');
   const [slots, setSlots] = useState([]);
@@ -99,16 +157,19 @@ export default function Booking() {
 
   useEffect(() => {
     const param = searchParams.get('service');
-    if (param && FALLBACK_SERVICES.some((s) => s.slug === param)) {
+    if (param && services.some((s) => s.slug === param)) {
       setServiceSlug(param);
     }
-  }, [searchParams]);
+  }, [searchParams, services]);
 
   useEffect(() => {
     fetchBookingCatalog()
       .then((catalog) => {
         if (catalog?.services?.length) {
           setServices(catalog.services);
+        }
+        if (catalog?.gateway) {
+          setGateway(catalog.gateway);
         }
       })
       .catch(() => {
@@ -146,6 +207,8 @@ export default function Booking() {
   const currentService =
     services.find((s) => s.slug === serviceSlug) || services[0];
 
+  const isPaidService = Boolean(currentService?.paymentRequired && currentService?.priceCop > 0);
+
   const handleFieldChange = (event) => {
     const { name, value } = event.target;
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -176,6 +239,22 @@ export default function Booking() {
         timeSlot,
         ...form,
       });
+
+      if (booking.paymentRequired && booking.checkout?.checkoutUrl) {
+        trackEvent('checkout_started', { path: '/booking', label: serviceSlug });
+
+        if (booking.checkout.provider === 'demo') {
+          navigate(
+            `/booking/result?reference=${encodeURIComponent(booking.order.reference)}&demo=1`
+          );
+          return;
+        }
+
+        // Pasarela externa Wompi (tarjetas, PSE, Nequi, Bancolombia)
+        window.location.assign(booking.checkout.checkoutUrl);
+        return;
+      }
+
       trackEvent('booking_created', { path: '/booking', label: serviceSlug });
       setConfirmed(booking);
     } catch (err) {
@@ -195,14 +274,14 @@ export default function Booking() {
   return (
     <>
       <Seo
-        title="Agendar sesión"
-        description="Agenda una Discovery Call gratuita, Consultoría Tecnológica o Mentoría con Tecnianova. Selecciona fecha y horario en línea."
+        title="Agendar y pagar sesión"
+        description="Agenda una Discovery Call gratuita o reserva y paga en línea tu Consultoría Tecnológica o Mentoría con Tecnianova (sesión individual o paquetes)."
         path="/booking"
       />
       <PageHeader
-        eyebrow="Agenda en línea"
+        eyebrow="Agenda y pagos en línea"
         title="Reserva tu sesión con Tecnianova"
-        description="Elige el tipo de sesión, fecha y horario disponible (lunes a viernes, 9:00 a 18:00 hora Colombia, UTC-5)."
+        description="Discovery Call gratuita de 30 min o sesiones y paquetes de Consultoría y Mentoría con pago seguro en línea (COP)."
       />
 
       <Section tone="light">
@@ -211,7 +290,7 @@ export default function Booking() {
             <div className="booking-confirm__icon">
               <Icon name="check-circle" size={34} />
             </div>
-            <h2 className="booking-confirm__title">¡Tu reserva fue registrada!</h2>
+            <h2 className="booking-confirm__title">¡Tu reserva gratuita fue registrada!</h2>
             <p className="booking-confirm__text">
               Enviamos un correo de confirmación a <strong>{confirmed.email}</strong>. Pronto
               recibirás el enlace de la videollamada antes de la sesión.
@@ -225,16 +304,16 @@ export default function Booking() {
                 </strong>
               </div>
               <div>
+                <span>Valor</span>
+                <strong>Gratuita</strong>
+              </div>
+              <div>
                 <span>Fecha</span>
                 <strong>{confirmed.date}</strong>
               </div>
               <div>
                 <span>Horario</span>
                 <strong>{confirmed.timeSlot} (Hora Colombia, UTC-5)</strong>
-              </div>
-              <div>
-                <span>Estado</span>
-                <strong>Pendiente de confirmación</strong>
               </div>
             </div>
 
@@ -272,15 +351,16 @@ export default function Booking() {
         ) : (
           <div className="booking__layout">
             <div className="booking__main">
-              {/* Paso 1: Servicio */}
+              {/* Paso 1: Servicio y modalidad */}
               <div className="booking__step">
                 <div className="booking__step-header">
                   <span className="booking__step-num">1</span>
-                  <h2 className="booking__step-title">Selecciona el tipo de sesión</h2>
+                  <h2 className="booking__step-title">Selecciona servicio y modalidad</h2>
                 </div>
                 <div className="booking__services">
                   {services.map((service) => {
                     const active = service.slug === serviceSlug;
+                    const isFree = !service.paymentRequired || service.priceCop <= 0;
                     return (
                       <button
                         key={service.slug}
@@ -289,8 +369,29 @@ export default function Booking() {
                         onClick={() => setServiceSlug(service.slug)}
                       >
                         <div className="booking-service__top">
-                          <strong>{service.name}</strong>
-                          <Badge tone={active ? 'primary' : 'neutral'}>{service.badge}</Badge>
+                          <div className="booking-service__title-wrap">
+                            <strong>{service.name}</strong>
+                            <div className="booking-service__badges">
+                              <Badge tone={active ? 'primary' : 'neutral'}>{service.badge}</Badge>
+                              {service.modality === 'package' && (
+                                <Badge tone="accent">{service.modalityLabel}</Badge>
+                              )}
+                            </div>
+                          </div>
+                          <div className="booking-service__pricing">
+                            {service.originalPriceCop && (
+                              <span className="booking-service__old-price">
+                                {formatCop(service.originalPriceCop)}
+                              </span>
+                            )}
+                            <span
+                              className={`booking-service__price${
+                                isFree ? ' booking-service__price--free' : ''
+                              }`}
+                            >
+                              {formatCop(service.priceCop)}
+                            </span>
+                          </div>
                         </div>
                         <p>{service.description}</p>
                       </button>
@@ -303,7 +404,11 @@ export default function Booking() {
               <div className="booking__step">
                 <div className="booking__step-header">
                   <span className="booking__step-num">2</span>
-                  <h2 className="booking__step-title">Elige la fecha (lunes a viernes)</h2>
+                  <h2 className="booking__step-title">
+                    {currentService?.sessionsCount > 1
+                      ? 'Elige la fecha de tu 1ª sesión (lunes a viernes)'
+                      : 'Elige la fecha (lunes a viernes)'}
+                  </h2>
                 </div>
                 <div className="booking__dates">
                   {quickDays.map((day) => {
@@ -373,15 +478,19 @@ export default function Booking() {
                 {errors.timeSlot && <p className="booking__error">{errors.timeSlot}</p>}
               </div>
 
-              {/* Paso 4: Datos */}
+              {/* Paso 4: Datos y pago */}
               <form className="booking__step booking__form" onSubmit={handleSubmit} noValidate>
                 <div className="booking__step-header">
                   <span className="booking__step-num">4</span>
-                  <h2 className="booking__step-title">Tus datos para la confirmación</h2>
+                  <h2 className="booking__step-title">
+                    {isPaidService
+                      ? 'Tus datos para la reserva y recibo de pago'
+                      : 'Tus datos para la confirmación'}
+                  </h2>
                 </div>
 
                 <div className="booking__row">
-                  <Field label="Nombre" htmlFor="booking-name" required error={errors.name}>
+                  <Field label="Nombre completo" htmlFor="booking-name" required error={errors.name}>
                     <Input
                       id="booking-name"
                       name="name"
@@ -428,8 +537,24 @@ export default function Booking() {
                 </Field>
 
                 <Button type="submit" variant="primary" size="lg" disabled={submitting}>
-                  {submitting ? 'Confirmando reserva…' : 'Confirmar reserva'}
+                  <Icon name={isPaidService ? 'credit-card' : 'calendar'} size={18} />
+                  {submitting
+                    ? isPaidService
+                      ? 'Preparando checkout seguro…'
+                      : 'Confirmando reserva…'
+                    : isPaidService
+                      ? `Reservar y pagar ${formatCop(currentService?.priceCop)}`
+                      : 'Confirmar Discovery Call gratuita'}
                 </Button>
+
+                {isPaidService && (
+                  <p className="booking__payment-footnote">
+                    <Icon name="shield" size={15} />
+                    {gateway?.demoEnabled
+                      ? 'Modo pruebas local activo: podrás simular la confirmación criptográfica de Wompi en el siguiente paso.'
+                      : 'Serás redirigido al checkout seguro de Wompi (Tarjeta, PSE, Nequi y Bancolombia). Tu reserva se confirma automáticamente al aprobarse el pago.'}
+                  </p>
+                )}
 
                 {submitError && (
                   <p className="booking__error" role="alert">
@@ -447,22 +572,52 @@ export default function Booking() {
                   <dd>{currentService?.name}</dd>
                 </div>
                 <div>
-                  <dt>Duración</dt>
-                  <dd>{currentService?.durationMinutes} minutos</dd>
+                  <dt>Modalidad</dt>
+                  <dd>
+                    {currentService?.sessionsCount > 1
+                      ? `${currentService.sessionsCount} sesiones × ${currentService.durationMinutes} min`
+                      : `1 sesión · ${currentService?.durationMinutes} min`}
+                  </dd>
                 </div>
                 <div>
-                  <dt>Fecha</dt>
+                  <dt>Fecha {currentService?.sessionsCount > 1 ? '(1ª sesión)' : ''}</dt>
                   <dd>{selectedDate || 'Por seleccionar'}</dd>
                 </div>
                 <div>
                   <dt>Horario</dt>
                   <dd>{timeSlot ? `${timeSlot} (UTC-5)` : 'Por seleccionar'}</dd>
                 </div>
-                <div>
-                  <dt>Modalidad</dt>
-                  <dd>Videollamada en línea</dd>
+                <div className="booking__summary-total">
+                  <dt>Total</dt>
+                  <dd className={isPaidService ? 'booking__summary-price' : 'booking__summary-free'}>
+                    {formatCop(currentService?.priceCop)}
+                  </dd>
                 </div>
               </dl>
+
+              {isPaidService && (
+                <div className="booking__gateway-box">
+                  <div className="booking__gateway-title">
+                    <Icon name="lock" size={15} />
+                    <span>
+                      {gateway?.demoEnabled ? 'Checkout Demo (Desarrollo)' : 'Pago seguro con Wompi'}
+                    </span>
+                  </div>
+                  <p>
+                    Tarjetas crédito/débito, PSE, Nequi y Bancolombia. Confirmación automática con
+                    recibo por correo.
+                  </p>
+                </div>
+              )}
+
+              {currentService?.sessionsCount > 1 && (
+                <p className="booking__summary-note">
+                  <Icon name="calendar" size={16} />
+                  Las {currentService.sessionsCount - 1} sesiones restantes del paquete se coordinan
+                  directamente contigo tras confirmar la primera.
+                </p>
+              )}
+
               <p className="booking__summary-note">
                 <Icon name="clock" size={16} />
                 Horario de atención: Lunes a viernes, 9:00 a 18:00 (Hora Colombia).

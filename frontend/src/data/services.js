@@ -15,7 +15,22 @@ export const services = [
       'Próximos pasos sugeridos',
     ],
     deliverable: 'Resumen de Consultoría: hallazgos, recomendaciones y próximos pasos.',
-    badge: 'Servicio directo',
+    badge: 'Reserva y pago en línea',
+    plans: [
+      {
+        slug: 'consultoria',
+        label: 'Sesión individual (60 min)',
+        priceCop: 180000,
+        note: '1 sesión 1:1 + resumen de recomendaciones',
+      },
+      {
+        slug: 'consultoria-pack-3',
+        label: 'Pack 3 sesiones (3 × 60 min)',
+        priceCop: 480000,
+        originalPriceCop: 540000,
+        note: 'Ahorras $60.000 · Plan evolutivo + seguimiento',
+      },
+    ],
   },
   {
     id: 'diagnostico',
@@ -105,7 +120,22 @@ export const services = [
       'Recursos recomendados',
     ],
     deliverable: 'Plan de mentoría y seguimiento según la modalidad elegida.',
-    badge: 'Acompañamiento',
+    badge: 'Reserva y pago en línea',
+    plans: [
+      {
+        slug: 'mentoria',
+        label: 'Sesión individual (60 min)',
+        priceCop: 120000,
+        note: '1 sesión 1:1 práctica + feedback',
+      },
+      {
+        slug: 'mentoria-programa-4',
+        label: 'Programa 4 sesiones (4 × 60 min)',
+        priceCop: 420000,
+        originalPriceCop: 480000,
+        note: 'Ahorras $60.000 · Plan personalizado y metas',
+      },
+    ],
   },
 ];
 

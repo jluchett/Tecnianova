@@ -83,6 +83,65 @@ export async function initDatabase() {
   `);
 
   await db.query(`
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS modality VARCHAR(32) NOT NULL DEFAULT 'single';
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS sessions_count INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS price_cop INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS currency VARCHAR(10) NOT NULL DEFAULT 'COP';
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_required BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_status VARCHAR(32) NOT NULL DEFAULT 'NOT_REQUIRED';
+  `);
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id SERIAL PRIMARY KEY,
+      reference VARCHAR(64) NOT NULL UNIQUE,
+      booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+      service_slug VARCHAR(64) NOT NULL,
+      service_name VARCHAR(150) NOT NULL,
+      modality VARCHAR(32) NOT NULL DEFAULT 'single',
+      sessions_count INTEGER NOT NULL DEFAULT 1,
+      amount_cop INTEGER NOT NULL,
+      amount_in_cents BIGINT NOT NULL,
+      currency VARCHAR(10) NOT NULL DEFAULT 'COP',
+      customer_name VARCHAR(150) NOT NULL,
+      customer_email VARCHAR(255) NOT NULL,
+      provider VARCHAR(32) NOT NULL DEFAULT 'wompi',
+      status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+      expires_at TIMESTAMPTZ NOT NULL,
+      paid_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS orders_booking_id_idx ON orders (booking_id);
+    CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status);
+    CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders (created_at DESC);
+  `);
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS payments (
+      id SERIAL PRIMARY KEY,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      provider VARCHAR(32) NOT NULL DEFAULT 'wompi',
+      provider_tx_id VARCHAR(120) UNIQUE,
+      reference VARCHAR(64) NOT NULL,
+      amount_in_cents BIGINT NOT NULL,
+      currency VARCHAR(10) NOT NULL DEFAULT 'COP',
+      payment_method_type VARCHAR(64) NOT NULL DEFAULT '',
+      status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+      status_message TEXT NOT NULL DEFAULT '',
+      signature_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      raw_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS payments_order_id_idx ON payments (order_id);
+    CREATE INDEX IF NOT EXISTS payments_reference_idx ON payments (reference);
+    CREATE INDEX IF NOT EXISTS payments_status_idx ON payments (status);
+  `);
+
+  await db.query(`
     CREATE TABLE IF NOT EXISTS analytics_events (
       id SERIAL PRIMARY KEY,
       event_type VARCHAR(40) NOT NULL,
@@ -101,7 +160,9 @@ export async function initDatabase() {
       ON analytics_events (event_type);
   `);
 
-  console.log('[database] PostgreSQL conectado y tablas (contacts, bookings, analytics_events) verificadas.');
+  console.log(
+    '[database] PostgreSQL conectado y tablas (contacts, bookings, orders, payments, analytics_events) verificadas.'
+  );
 }
 
 export async function checkDatabaseHealth() {

@@ -15,7 +15,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '16kb' }));
+app.use(express.json({ limit: '64kb' }));
 
 app.use('/api/v1', apiRoutes);
 

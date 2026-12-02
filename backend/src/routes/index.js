@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import contactRoutes from '../modules/contacts/contact.routes.js';
 import bookingRoutes from '../modules/bookings/booking.routes.js';
+import paymentRoutes from '../modules/payments/payment.routes.js';
 import analyticsRoutes from '../modules/analytics/analytics.routes.js';
 import { checkDatabaseHealth } from '../shared/database/pool.js';
 import { asyncHandler } from '../shared/middleware/asyncHandler.js';
@@ -24,6 +25,7 @@ router.get(
 
 router.use('/contacts', contactRoutes);
 router.use('/bookings', bookingRoutes);
+router.use('/payments', paymentRoutes);
 router.use('/analytics', analyticsRoutes);
 
 export default router;

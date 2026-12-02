@@ -1,4 +1,5 @@
 import { getPool } from '../../shared/database/pool.js';
+import { getRevenueMetrics } from '../payments/payment.repository.js';
 
 const memoryEvents = [];
 
@@ -30,6 +31,7 @@ export async function recordEvent(event) {
 export async function getSummary(days = 30) {
   const safeDays = Math.min(Math.max(Number.parseInt(days, 10) || 30, 1), 365);
   const db = getPool();
+  const revenue = await getRevenueMetrics(safeDays);
 
   if (!db) {
     const cutoff = Date.now() - safeDays * 24 * 60 * 60 * 1000;
@@ -45,6 +47,8 @@ export async function getSummary(days = 30) {
         ctaClicks,
         contacts,
         bookings,
+        paidOrders: revenue.paidOrders,
+        revenueCop: revenue.revenueCop,
         conversionRate:
           pageViews > 0 ? Number((((contacts + bookings) / pageViews) * 100).toFixed(2)) : 0,
       },
@@ -141,6 +145,8 @@ export async function getSummary(days = 30) {
       ctaClicks,
       contacts,
       bookings,
+      paidOrders: revenue.paidOrders,
+      revenueCop: revenue.revenueCop,
       conversionRate,
     },
     topPages: pagesRes.rows,

@@ -6,6 +6,8 @@ const ALLOWED_EVENTS = new Set([
   'cta_click',
   'contact_submitted',
   'booking_created',
+  'checkout_started',
+  'payment_approved',
 ]);
 
 function normalizeReferrer(raw) {

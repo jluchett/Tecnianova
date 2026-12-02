@@ -41,13 +41,20 @@ tecnianova/
   - Analytics propio sin cookies en PostgreSQL (visitas, fuentes de tráfico, CTAs y conversiones).
   - Panel administrativo privado (`/admin`, `noindex`, protegido con `ADMIN_API_KEY`) para gestionar Leads, Reservas y métricas.
   - Seguridad base: `ADMIN_API_KEY` en endpoints administrativos y rate limiting compatible con Cloudflare.
-- 🚧 **FASE 3 — Comercialización**: reservas pagas en línea, órdenes, webhooks y pasarela de pagos.
+- ✅ **FASE 3 — Comercialización y Pagos**:
+  - Catálogo comercial con precios COP y modalidades (Discovery Call gratuita; Consultoría 1:1 y Pack 3 sesiones; Mentoría 1:1 y Programa 4 sesiones).
+  - Tablas `orders` y `payments` en PostgreSQL vinculadas a `bookings`, con liberación automática de horarios expirados e idempotencia por transacción.
+  - Integración con **Wompi Colombia** (Checkout Web con firma de integridad SHA-256 para tarjetas, PSE, Nequi y Bancolombia) + simulador seguro en desarrollo local.
+  - Webhook `POST /api/v1/payments/webhooks/wompi` validado criptográficamente (SHA-256) que confirma automáticamente el pago, pasa la reserva de `PENDING` a `CONFIRMED` y envía correo de recibo HTML al cliente y alerta al administrador.
+  - Página de resultado `/booking/result` verificada directamente contra el backend (con reintento de pago en caso de rechazo/error).
+  - Nueva pestaña **Órdenes y Pagos** y KPIs de ingresos en `/admin`.
+- 🚧 **FASE 4 — Portal de Clientes**: autenticación, historial de sesiones, proyectos y documentos.
 
 ## 🧰 Stack en producción
 
 - **Frontend:** React 18, Vite 5, React Router 6, CSS con Design Tokens (servido estáticamente por **Nginx**).
 - **Backend:** Node.js (ESM), Express 4, `pg`, Nodemailer, gestionado por **PM2**.
-- **Base de datos:** **PostgreSQL 18** (`tecnianova_db`: tablas `contacts`, `bookings`, `analytics_events`) con backups diarios automáticos.
+- **Base de datos:** **PostgreSQL 18** (`tecnianova_db`: tablas `contacts`, `bookings`, `orders`, `payments`, `analytics_events`) con backups diarios automáticos.
 - **Infraestructura 24/7:** Motorola Moto E7 con Termux (`Termux:Boot`, Nginx `:8080`, PM2 `:5050`, `cronie`) expuesto con HTTPS mediante **Cloudflare Tunnel**.
 
 ## 🏁 Desarrollo local

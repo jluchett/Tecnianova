@@ -45,3 +45,14 @@ export function updateAdminBookingStatus(apiKey, id, status) {
     body: JSON.stringify({ status }),
   });
 }
+
+export function fetchAdminOrders(apiKey) {
+  return adminFetch('/api/v1/payments/orders', apiKey);
+}
+
+export function updateAdminOrderStatus(apiKey, id, status) {
+  return adminFetch(`/api/v1/payments/orders/${encodeURIComponent(id)}/status`, apiKey, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}

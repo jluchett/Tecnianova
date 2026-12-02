@@ -5,6 +5,8 @@ import {
   buildAdminAlert,
   buildBookingClientConfirmation,
   buildBookingAdminAlert,
+  buildPaymentReceiptClient,
+  buildPaymentApprovedAdminAlert,
 } from './email.templates.js';
 
 /*
@@ -51,5 +53,25 @@ export async function notifyBookingCreated(booking) {
     to: env.adminEmail,
     subject: `Nueva reserva: ${booking.serviceName} · ${booking.date} ${booking.timeSlot} (${booking.name})`,
     text: adminEmail.text,
+  });
+}
+
+export async function notifyPaymentApproved({ booking, order, payment }) {
+  const clientReceipt = buildPaymentReceiptClient({ booking, order, payment });
+
+  await sendEmail({
+    to: booking.email,
+    subject: `Recibo y confirmación (${order.reference}): ${order.serviceName} — TECNIANOVA`,
+    text: clientReceipt.text,
+    html: clientReceipt.html,
+    replyTo: env.adminEmail,
+  });
+
+  const adminAlert = buildPaymentApprovedAdminAlert({ booking, order, payment });
+
+  await sendEmail({
+    to: env.adminEmail,
+    subject: `Pago aprobado $${Number(order.amountCop || 0).toLocaleString('es-CO')} COP · ${order.serviceName} (${booking.name})`,
+    text: adminAlert.text,
   });
 }

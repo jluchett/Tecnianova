@@ -17,7 +17,8 @@ export const getSlotsHandler = asyncHandler(async (req, res) => {
 });
 
 export const createBookingHandler = asyncHandler(async (req, res) => {
-  const booking = await createBooking(req.body);
+  const returnOrigin = req.get('origin') || '';
+  const booking = await createBooking(req.body, { returnOrigin });
   res.status(201).json({ success: true, data: booking });
 });
 

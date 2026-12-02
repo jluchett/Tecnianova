@@ -7,6 +7,8 @@ let sequence = 0;
 
 const SELECT_COLUMNS = `
   id, service_slug, service_name,
+  modality, sessions_count, price_cop, currency,
+  payment_required, payment_status,
   TO_CHAR(booking_date, 'YYYY-MM-DD') AS booking_date,
   time_slot, duration_minutes, timezone,
   name, email, company, notes, status,
@@ -19,6 +21,12 @@ function mapRow(row) {
     id: String(row.id),
     serviceSlug: row.service_slug,
     serviceName: row.service_name,
+    modality: row.modality || 'single',
+    sessionsCount: Number(row.sessions_count || 1),
+    priceCop: Number(row.price_cop || 0),
+    currency: row.currency || 'COP',
+    paymentRequired: Boolean(row.payment_required),
+    paymentStatus: row.payment_status || 'NOT_REQUIRED',
     date: String(row.booking_date).slice(0, 10),
     timeSlot: row.time_slot,
     durationMinutes: Number(row.duration_minutes),
@@ -86,14 +94,22 @@ export async function createBooking(data) {
   try {
     const { rows } = await db.query(
       `INSERT INTO bookings (
-         service_slug, service_name, booking_date, time_slot,
-         duration_minutes, timezone, name, email, company, notes, status
+         service_slug, service_name, modality, sessions_count,
+         price_cop, currency, payment_required, payment_status,
+         booking_date, time_slot, duration_minutes, timezone,
+         name, email, company, notes, status
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING ${SELECT_COLUMNS}`,
       [
         data.serviceSlug,
         data.serviceName,
+        data.modality || 'single',
+        data.sessionsCount || 1,
+        data.priceCop || 0,
+        data.currency || 'COP',
+        Boolean(data.paymentRequired),
+        data.paymentStatus || (data.paymentRequired ? 'PENDING' : 'NOT_REQUIRED'),
         data.date,
         data.timeSlot,
         data.durationMinutes,
@@ -117,6 +133,24 @@ export async function createBooking(data) {
     }
     throw err;
   }
+}
+
+export async function getBookingById(id) {
+  const db = getPool();
+  if (!db) {
+    return memoryBookings.get(String(id)) || null;
+  }
+
+  if (!/^\d+$/.test(String(id))) return null;
+
+  const { rows } = await db.query(
+    `SELECT ${SELECT_COLUMNS}
+     FROM bookings
+     WHERE id = $1`,
+    [Number(id)]
+  );
+
+  return mapRow(rows[0]);
 }
 
 export async function listBookings() {
@@ -152,6 +186,32 @@ export async function updateBookingStatus(id, status) {
      WHERE id = $1
      RETURNING ${SELECT_COLUMNS}`,
     [Number(id), status]
+  );
+
+  return mapRow(rows[0]);
+}
+
+export async function updateBookingPaymentOutcome(id, { paymentStatus, bookingStatus }) {
+  const db = getPool();
+  if (!db) {
+    const record = memoryBookings.get(String(id));
+    if (!record) return null;
+    if (paymentStatus) record.paymentStatus = paymentStatus;
+    if (bookingStatus) record.status = bookingStatus;
+    record.updatedAt = new Date().toISOString();
+    return record;
+  }
+
+  if (!/^\d+$/.test(String(id))) return null;
+
+  const { rows } = await db.query(
+    `UPDATE bookings
+     SET payment_status = COALESCE($2, payment_status),
+         status = COALESCE($3, status),
+         updated_at = NOW()
+     WHERE id = $1
+     RETURNING ${SELECT_COLUMNS}`,
+    [Number(id), paymentStatus || null, bookingStatus || null]
   );
 
   return mapRow(rows[0]);

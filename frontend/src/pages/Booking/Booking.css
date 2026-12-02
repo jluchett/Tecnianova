@@ -74,16 +74,52 @@
 
 .booking-service__top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
   margin-bottom: var(--space-2);
   flex-wrap: wrap;
 }
 
+.booking-service__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.booking-service__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .booking-service__top strong {
   color: var(--color-primary-900);
   font-size: var(--text-body-md);
+}
+
+.booking-service__pricing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.booking-service__old-price {
+  font-size: var(--text-caption);
+  color: var(--color-slate-400);
+  text-decoration: line-through;
+}
+
+.booking-service__price {
+  font-size: var(--text-body-lg);
+  font-weight: 700;
+  color: var(--color-primary-900);
+}
+
+.booking-service__price--free {
+  color: var(--color-success);
 }
 
 .booking-service p {
@@ -251,6 +287,64 @@
   font-weight: 600;
   color: var(--color-primary-900);
   text-align: right;
+}
+
+.booking__summary-total {
+  border-bottom: none !important;
+  padding-top: var(--space-2);
+  align-items: baseline;
+}
+
+.booking__summary-price {
+  font-size: var(--text-h4) !important;
+  color: var(--color-secondary-700) !important;
+}
+
+.booking__summary-free {
+  font-size: var(--text-body-lg) !important;
+  color: var(--color-success) !important;
+}
+
+.booking__gateway-box {
+  background-color: var(--color-slate-50);
+  border: 1px solid var(--color-slate-200);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.booking__gateway-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-body-sm);
+  font-weight: 700;
+  color: var(--color-primary-900);
+}
+
+.booking__gateway-box p {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-slate-600);
+  line-height: 1.5;
+}
+
+.booking__payment-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-slate-500);
+  line-height: 1.5;
+}
+
+.booking__payment-footnote .icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-secondary-600);
 }
 
 .booking__summary-note {
