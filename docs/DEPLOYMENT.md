@@ -1,134 +1,154 @@
 # TECNIANOVA
-## Guía de Despliegue (Cloudflare Tunnel)
+## Guía de Despliegue y Operación 24/7 (Motorola Moto E7 + Cloudflare Tunnel)
 
-> **Plan de despliegue auto-alojado mediante Cloudflare Tunnel.** La aplicación corre en un servidor propio (o VPS) y se expone a Internet de forma segura a través de `cloudflared`, sin abrir puertos públicos.
+> **Estado:** En producción 24/7 en `https://tecnianova.site` y `https://api.tecnianova.site`.
 
-**Estado:** referencia para la puesta en producción (se ejecutará más adelante).
+La plataforma corre de forma autónoma y auto-alojada en un servidor casero **Motorola Moto E7 con Termux**, expuesto a Internet con HTTPS automático mediante **Cloudflare Tunnel** (sin abrir puertos públicos en el router).
 
 ---
 
-## 1. Modelo de despliegue
+## 1. Arquitectura de producción
 
 ```text
-Internet
+Internet (HTTPS)
    ↓
-Cloudflare (dominio + tunnel)
+Cloudflare DNS + Tunnel (tecnianova-tunnel · 94d9b41c-61e8-41a2-bbbf-367c11b17a0d)
    ↓
-cloudflared (en el servidor)
-   ├── frontend  → http://localhost:4173  (vite preview / dist)
-   └── backend   → http://localhost:5050  (Express)
+cloudflared (nativo en Moto E7 · ~/.cloudflared/config.yml)
+   ├── tecnianova.site / www.tecnianova.site → http://127.0.0.1:8080 (Nginx · SPA dist/)
+   └── api.tecnianova.site                   → http://127.0.0.1:5050 (PM2 · tecnianova-api)
+                                                   ↓
+                                              PostgreSQL 18 (127.0.0.1:5432 · tecnianova_db)
 ```
 
-No se usan Vercel, Netlify ni hosting estático externo: el sitio se sirve desde el propio servidor.
+### Servicios en el Moto E7 (`192.168.3.151`, SSH puerto `8022`)
+
+| Servicio | Ubicación / Puerto | Gestión |
+|---|---|---|
+| **Nginx** (Frontend estático SPA) | `:8080` · `~/server/sites/default/` | `$PREFIX/etc/nginx/nginx.conf` (`try_files $uri $uri/ /index.html;` + `gzip`) |
+| **Node.js API** (`tecnianova-api`) | `:5050` · `~/server/apps/tecnianova-api/` | PM2 (`--max-memory-restart 200M`) |
+| **PostgreSQL 18** | `:5432` (solo localhost) · BD `tecnianova_db`, usuario `tecnianova` | `pg_ctl` + backups diarios con `cronie` |
+| **Cloudflare Tunnel** | `~/.cloudflared/config.yml` | `cloudflared tunnel --config ~/.cloudflared/config.yml run` |
+| **Panel local del servidor** | `http://192.168.3.151:9000` (solo LAN, autenticado) | PM2 (`moto-panel`) |
+| **Arranque automático** | `~/.termux/boot/start-server.sh` | App `Termux:Boot` al encender/reiniciar el teléfono |
 
 ---
 
-## 2. Requisitos
+## 2. Despliegue rápido desde Windows (`deploy.bat` / `deploy.ps1`)
 
-- Node.js ≥ 20 en el servidor.
-- `cloudflared` instalado.
-- Dominio gestionado en Cloudflare.
+Los archivos [deploy.ps1](../deploy.ps1) y [deploy.bat](../deploy.bat) en la raíz del repositorio automatizan compilación, subida por `scp`, reinicio de PM2 y verificación HTTPS sin tocar el `.env` de producción.
+
+```powershell
+# Desplegar frontend + backend y verificar salud pública
+.\deploy.bat
+
+# Solo frontend (cambios en React / CSS)
+.\deploy.bat -Target frontend
+
+# Solo backend (cambios en Node.js / Express)
+.\deploy.bat -Target backend
+
+# Backend instalando dependencias nuevas de package.json
+.\deploy.bat -Target backend -InstallDeps
+
+# Simular sin modificar el servidor
+.\deploy.bat -DryRun
+```
+
+> Puedes sobreescribir el destino mediante variables de entorno (`MOTO_HOST`, `MOTO_USER`, `MOTO_PORT`, `MOTO_SSH_KEY`) o parámetros de `deploy.ps1`.
 
 ---
 
-## 3. Compilar y servir el frontend
+## 3. Variables de entorno
 
-```bash
-cd frontend
-npm install
-npm run build        # genera dist/
-npm run preview      # sirve dist/ con SPA fallback en http://localhost:4173
-```
-
-> `vite preview` ya gestiona el *fallback* de rutas del SPA (`/services`, `/about`, `/privacy`, etc. → `index.html`). Si se sirve con Nginx u otro servidor estático, hay que añadir la regla equivalente de `try_files ... /index.html`.
-
-> **Importante:** Vite bloquea por defecto los hosts que no sean `localhost`. Al servir a través del túnel hay que permitir los dominios en `preview.allowedHosts` (ya configurado en `vite.config.js`).
-
-### Variable de entorno del frontend
-
-En producción, apuntar a la URL pública del backend:
+### Frontend ([frontend/.env.production](../frontend/.env.production))
 
 ```env
-# frontend/.env.production (ya configurado)
 VITE_API_URL=https://api.tecnianova.site
 ```
 
-Si el backend se sirve bajo el mismo dominio (p. ej. `https://tecnianova.site/api`), configurar `VITE_API_URL` en consecuencia o usar un proxy.
+Nunca colocar secretos en variables `VITE_*`.
 
----
-
-## 4. Ejecutar el backend
-
-```bash
-cd backend
-npm install
-npm start            # node src/server.js en el puerto definido por PORT (5050)
-```
-
-Variables (`.env`):
+### Backend (`~/server/apps/tecnianova-api/.env` en el Moto E7, permisos `chmod 600`)
 
 ```env
 NODE_ENV=production
 PORT=5050
-# Orígenes permitidos por CORS (separados por coma)
 FRONTEND_URL=https://tecnianova.site,https://www.tecnianova.site
+DATABASE_URL=postgres://tecnianova:<PASSWORD>@127.0.0.1:5432/tecnianova_db
+ADMIN_API_KEY=<CLAVE_HEX_64_CHARS>
+
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=<CORREO_GMAIL>
+SMTP_PASS=<APP_PASSWORD_GMAIL>
+EMAIL_TO=contacto@tecnianova.site
+EMAIL_FROM=TECNIANOVA <contacto@tecnianova.site>
+SITE_URL=https://tecnianova.site
+WHATSAPP_LINK=https://wa.me/573194638932
 ```
 
-> Nota (Fase 1): el repositorio de contactos es **en memoria** y se reinicia al reiniciar el proceso. En Fase 2 se conectará PostgreSQL.
+### Rutas públicas vs protegidas
+
+- **Públicas**:
+  - `GET /api/v1/health` (estado del API y conexión a PostgreSQL)
+  - `POST /api/v1/contacts` (rate limit: 5/15 min por IP vía `CF-Connecting-IP`)
+  - `GET /api/v1/bookings/services`, `GET /api/v1/bookings/slots?date=YYYY-MM-DD`, `POST /api/v1/bookings` (rate limit: 5/15 min)
+  - `POST /api/v1/analytics/event` (registro sin cookies de visitas y CTAs)
+- **Protegidas con `x-api-key` / `Authorization: Bearer` (`ADMIN_API_KEY`)**:
+  - `GET /api/v1/contacts`, `PATCH /api/v1/contacts/:id/status`
+  - `GET /api/v1/bookings`, `PATCH /api/v1/bookings/:id/status`
+  - `GET /api/v1/analytics/summary?days=30`
+- **Panel web `/admin`**: marcado `noindex, nofollow` y bloqueado en `robots.txt`; solicita `ADMIN_API_KEY` al abrir sesión (`sessionStorage`).
+
+Para consultar `ADMIN_API_KEY` desde CMD en Windows:
+
+```cmd
+ssh -i "%USERPROFILE%\.gemini\antigravity\scratch\moto-e7-server\moto_key" -p 8022 u0_a164@192.168.3.151 "grep '^ADMIN_API_KEY=' ~/server/apps/tecnianova-api/.env"
+```
 
 ---
 
-## 5. Configurar Cloudflare Tunnel
+## 4. Base de datos PostgreSQL y Backups automáticos
 
-1. Autenticar `cloudflared`:
+Las tablas (`contacts`, `bookings` con índice único anti doble-reserva, y `analytics_events`) se crean y actualizan automáticamente al iniciar `tecnianova-api` ([pool.js](../backend/src/shared/database/pool.js)).
 
-   ```bash
-   cloudflared tunnel login
-   ```
+### Backups diarios (retención de 7 días)
 
-2. Crear el túnel:
+- **Script en el Moto E7**: `~/server/scripts/backup-db.sh`
+- **Programación (`crontab`)**: todos los días a las **03:00 AM** (`0 3 * * *`) mediante `crond` (`cronie`).
+- **Destino**: `~/server/backups/tecnianova_db_YYYY-MM-DD_HHMM.sql.gz` (`chmod 600`, validado con `gzip -t`).
+- **Log**: `~/server/logs/backup.log`.
 
-   ```bash
-   cloudflared tunnel create tecnianova
-   ```
+### Comandos útiles (por SSH en el Moto E7)
 
-3. Configurar las rutas en `~/.cloudflared/config.yml`:
+```bash
+# Ejecutar un backup manual ahora mismo
+~/server/scripts/backup-db.sh
 
-   ```yaml
-   tunnel: 94d9b41c-61e8-41a2-bbbf-367c11b17a0d
-   credentials-file: C:\Users\prueb\.cloudflared\94d9b41c-61e8-41a2-bbbf-367c11b17a0d.json
+# Ver backups guardados y últimos logs
+ls -lh ~/server/backups/
+tail -n 10 ~/server/logs/backup.log
 
-   ingress:
-     - hostname: tecnianova.site
-       service: http://localhost:4173
-     - hostname: www.tecnianova.site
-       service: http://localhost:4173
-     - hostname: api.tecnianova.site
-       service: http://localhost:5050
-     - service: http_status:404
-   ```
-
-4. Apuntar los DNS (en Cloudflare) de `tecnianova.site` y `api.tecnianova.site` al túnel:
-
-   ```bash
-   cloudflared tunnel route dns tecnianova tecnianova.site
-   cloudflared tunnel route dns tecnianova www.tecnianova.site
-   cloudflared tunnel route dns tecnianova api.tecnianova.site
-   ```
-
-5. Ejecutar el túnel (idealmente como servicio):
-
-   ```bash
-   cloudflared tunnel run tecnianova
-   ```
+# Restaurar un backup (ejemplo sobre una BD limpia)
+gunzip -c ~/server/backups/tecnianova_db_YYYY-MM-DD_HHMM.sql.gz | psql -d tecnianova_db
+```
 
 ---
 
-## 6. Pendientes antes de publicar
+## 5. Arranque automático y verificación tras reinicio
 
-- [x] Dominio definido (`https://tecnianova.site`) y aplicado.
-- [x] Imagen Open Graph creada (`tools/og-image` → `public/og-image.png`).
-- [x] Entidad y jurisdicción definidas (Tecnoinnova Solutions S.A.S., Colombia).
-- [ ] Revisión legal profesional de las páginas (recomendada).
-- [x] Configurar `VITE_API_URL` de producción (`https://api.tecnianova.site`).
-- [ ] Ejecutar el backend como proceso gestionado (p. ej. systemd / PM2).
+El script `~/.termux/boot/start-server.sh` (ejecutado automáticamente por `Termux:Boot`) levanta todos los servicios en orden seguro:
+
+1. `termux-wake-lock` (evita suspensión de CPU).
+2. `sshd` (acceso remoto SSH en `:8022`).
+3. `crond` (backups diarios de PostgreSQL).
+4. `pg_ctl` + espera activa con `pg_isready` (hasta 15 s) para garantizar que PostgreSQL esté listo.
+5. `nginx` (frontend SPA en `:8080`).
+6. `pm2 resurrect` (`moto-panel` + `tecnianova-api`).
+7. `cloudflared tunnel --config ~/.cloudflared/config.yml run` (túnel público de `tecnianova.site`).
+
+### Checklist tras un reinicio del Moto E7
+1. Esperar ~60–90 segundos tras encender Android y conectarse al Wi-Fi.
+2. Verificar `https://tecnianova.site/`, `https://tecnianova.site/booking` y `https://api.tecnianova.site/api/v1/health` (`"database":"connected"`).
+3. Confirmar por SSH que corren `sshd`, `crond`, `postgres`, `nginx`, `pm2` (`moto-panel`, `tecnianova-api`) y `cloudflared`.
